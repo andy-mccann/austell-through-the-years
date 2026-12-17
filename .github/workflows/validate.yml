@@ -1,0 +1,27 @@
+name: Validate journal
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 tests/validate.py
+  tag-production-baseline:
+    if: github.event_name == 'push' && github.repository == 'andy-mccann/austell-through-the-years' && github.ref == 'refs/heads/main' && github.event.before == '72065e63f2a34d8545ef7f6ce0d14e013c646db8a01d250e3d607c4439f613eb'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions:
+      contents: write
+    steps:
+      - name: Create the original sites-v4 tag once without moving any existing tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST repos/andy-mccann/austell-through-the-years/git/refs -f ref=refs/tags/sites-v4 -f sha=84d3cee05e7c3626d6fc63648ab3b0a5ecf3d55be90cadab85990eaa6aeb01b4
