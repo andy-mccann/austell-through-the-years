@@ -35,6 +35,8 @@ function mount(pane,key){
  if(pane.dataset.key===key)return;
  pane.dataset.key=key;pane.dataset.failed='false';
  const world=document.createElement('div');world.className='world';
+ // Clip the larger satellite tiles to the same footprint as the archive layers.
+ Object.assign(world.style,{width:'1000px',height:'1000px',overflow:'hidden'});
  pane.replaceChildren(world);
  function tile(src,x,y,w){
   let img=new Image();img.alt='';img.draggable=false;
@@ -63,7 +65,9 @@ function draw(){
  raf=requestAnimationFrame(()=>{
   raf=0;
   const s=state;s.z=clamp(s.z,Math.max(W,H)/1000,13);
-  const dx=W/2/s.z,dy=H/2/s.z;
+  // At full extent a half-view can reach 500, pinning that axis to one point.
+  // Allow a little travel at overview scale, keeping at least 80% on the map.
+  const dx=Math.min(W/2/s.z,300),dy=Math.min(H/2/s.z,300);
   s.x=clamp(s.x,dx,1000-dx);s.y=clamp(s.y,dy,1000-dy);
   const x=W/2-s.x*s.z,y=H/2-s.y*s.z;
   for(const p of [A,B])if(p.firstChild)p.firstChild.style.transform='translate('+x+'px,'+y+'px) scale('+s.z+')';
@@ -151,7 +155,16 @@ stage.onpointercancel=stage.onlostpointercapture=stage.onpointerup=e=>{
 };
 stage.ondblclick=e=>{if(!e.target.closest('button,#fade,#divider'))zoom(1.8,...point(e))};
 stage.addEventListener('wheel',e=>{
- if(e.target.closest('#fade')||(!e.ctrlKey&&!e.metaKey&&!stage.matches(':focus-within')&&!document.body.classList.contains('expanded')))return;
+ if(e.target.closest('#fade'))return;
+ const modified=e.ctrlKey||e.metaKey;
+ const horizontal=e.deltaX||(e.shiftKey?e.deltaY:0);
+ if(!modified&&horizontal&&(e.shiftKey||Math.abs(horizontal)>Math.abs(e.deltaY))){
+  e.preventDefault();
+  const unit=e.deltaMode===1?16:e.deltaMode===2?W:1;
+  state.x+=horizontal*unit/state.z;
+  draw();return;
+ }
+ if(!modified&&!stage.matches(':focus-within')&&!document.body.classList.contains('expanded'))return;
  e.preventDefault();zoom(Math.exp(-clamp(e.deltaY,-120,120)*.004),...point(e));
 },{passive:false});
 split.onkeydown=e=>{
